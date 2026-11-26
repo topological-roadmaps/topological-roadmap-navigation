@@ -1,0 +1,3 @@
+# Parameter TEB hasil penyetelan terbatas (menimpa nilai awal di nav_lobby.launch.py). BEKU: jangan diubah.
+weight_obstacle: 100.0
+weight_optimaltime: 3.0

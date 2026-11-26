@@ -1,0 +1,37 @@
+# Parameter planner DBL-GNG + A* untuk ROBOT NYATA (Jetson). use_sim_time dan robot_radius diisi oleh navigation_real.launch.py
+# (robot_radius dibaca dari global_costmap di nav2_real_params.yaml, satu sumber kebenaran).
+gng_planner:
+  ros__parameters:
+    # roadmap: jumlah node otomatis dari luas ruang bebas peta (jarak antar node ~0,32 m, 300..1500 node); dibangun sekali per
+    # peta lalu disimpan di ~/.cache/dbl_gng_planner. Pembangunan pertama bisa 10-60 detik di Jetson: jalankan `~/robot.sh nav <peta>`
+    # (membangunnya lebih dulu) supaya goal pertama tidak menunggu.
+    max_nodes: 0
+    sample_step: 0.0
+    margin: 0.05
+    epochs: 60
+    seed: 1
+    # biaya sisi dari costmap global
+    block_cost: 99.0
+    cost_weight: 3.0
+    smoothing: shortcut
+    path_step: 0.05
+    # manusia (/people dari human_detector, frame odom): node/sisi di zona orang diputus; sama dengan proxemics robot
+    human_aware: true
+    people_topic: /people
+    human_cut_radius: 0.55        # badan orang 0,19 + robot 0,27 + margin
+    human_front_gain: 1.5
+    human_min_speed: 0.10
+    human_soft_scale: 2.2
+    human_soft_weight: 4.0
+    people_min_reliability: 0.8   # orang yang hanya ditahan detektor (tidak terlihat scan ini) tidak memutus graf
+    people_timeout: 0.4
+    # graf adaptif terhadap costmap: pembaruan LOKAL hanya di sekitar gangguan; tanpa gangguan = roadmap dasar apa adanya
+    adaptif: true
+    adapt_period: 0.5          # 0,2 -> 0,5: adaptasi graf memakai ~77% CPU planner saat robot diam (profil py-spy 6 Nov)
+    adapt_epochs: 4
+    adapt_min_sel: 150         # 15 -> 150: kedipan LiDAR di tepi/sinar inf memicu >15 sel berubah terus-menerus; perubahan nyata (orang/kursi) jauh lebih besar
+    path_hysteresis: 0.15         # jalur stabil antar replanning 3 Hz (diskon biaya sisi dekat jalur sebelumnya)
+    # tampilan RViz (/gng_graph) hanya disusun bila ada pelanggan, maksimal graph_hz kali per detik
+    publish_graph: true
+    graph_hz: 2.0
+    stats_csv: ''

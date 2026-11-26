@@ -1,0 +1,354 @@
+<?xml version="1.0"?>
+<!--
+  Model robot pemandu (prototipe real) - hanya untuk visualisasi RViz & sumber TF.
+  Frame:  base_footprint (tanah, di bawah pusat poros roda)
+            -> base_link (0.04 m di atas tanah; ORIGIN = titik tengah poros 2 roda penggerak)
+                 -> base_scan (LiDAR Hokuyo URG, menghadap DEPAN = +x)
+                 -> imu_link
+                 -> camera_servo_joint -> camera_link -> camera_optical_link (servo 360 di puncak tiang)
+  Arah: +x depan (sisi LiDAR), +y kiri, +z atas.
+
+  Ukuran dari foto + pengukuran: panjang 45 cm, lebar total 45 cm (termasuk roda),
+  tinggi tiang 125 cm (tanpa servo+kamera). Nilai bertanda [UKUR] hanya perkiraan dari foto
+  -> ukur di robot lalu ubah di sini.
+-->
+<robot name="guide_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ====== PARAMETER (ubah di sini) ====== -->
+  <xacro:arg name="lidar_x" default="0.10"/>
+  <xacro:arg name="lidar_y" default="0.0"/>
+  <xacro:arg name="lidar_z" default="0.11"/>   <!-- [UKUR] tinggi bidang scan dari base_link -->
+  <xacro:arg name="lidar_yaw" default="0.0"/>
+  <!-- sim:=true menambah collision, massa/inersia dan plugin Gazebo (sim). false = model RViz robot real. -->
+  <xacro:arg name="sim" default="false"/>
+
+  <xacro:property name="foot_to_link" value="0.04"/>     <!-- sama dgn static TF lama -->
+  <xacro:property name="wheel_radius" value="0.05"/>     <!-- [UKUR] foto ~5 cm; firmware memakai 0.04 -->
+  <xacro:property name="wheel_width" value="0.04"/>
+  <xacro:property name="wheel_track" value="0.40"/>      <!-- [UKUR] jarak tengah-ke-tengah roda; firmware 0.37 -->
+
+  <xacro:property name="frame_len" value="0.45"/>
+  <xacro:property name="frame_wid" value="0.30"/>        <!-- lebar rangka; lebar total 45 cm dgn roda -->
+  <xacro:property name="frame_front" value="0.117"/>     <!-- [UKUR] tepi depan rangka di depan poros -->
+  <xacro:property name="frame_cx" value="${frame_front - frame_len/2}"/>
+  <xacro:property name="frame_zb" value="0.035"/>        <!-- tinggi dasar rangka dari base_link (0.075 dari tanah) -->
+
+  <xacro:property name="mast_x" value="-0.144"/>         <!-- [UKUR] posisi tiang terhadap poros -->
+  <xacro:property name="mast_w" value="0.04"/>
+  <xacro:property name="mast_top" value="1.21"/>         <!-- tiang 125 cm dari tanah = 1.21 dari base_link -->
+  <xacro:property name="cam_h" value="1.25"/>            <!-- [UKUR 15-10-2026] tinggi kamera Xtion dari lantai -->
+
+  <xacro:property name="mon_z" value="0.91"/>            <!-- [UKUR] tinggi pusat monitor (0.95 m dari tanah) -->
+  <xacro:property name="mon_w" value="0.30"/>            <!-- [UKUR] ukuran monitor -->
+  <xacro:property name="mon_h" value="0.19"/>
+
+  <!-- ====== MATERIAL ====== -->
+  <material name="alu"><color rgba="0.75 0.77 0.80 1"/></material>
+  <material name="acrylic"><color rgba="0.70 0.85 0.95 0.30"/></material>
+  <material name="black"><color rgba="0.08 0.08 0.08 1"/></material>
+  <material name="tire"><color rgba="0.12 0.12 0.12 1"/></material>
+  <material name="hub"><color rgba="0.6 0.6 0.62 1"/></material>
+  <material name="green"><color rgba="0.1 0.5 0.2 1"/></material>
+  <material name="lipo"><color rgba="0.1 0.2 0.55 1"/></material>
+  <material name="screen"><color rgba="0.02 0.05 0.12 1"/></material>
+  <material name="lidar"><color rgba="0.15 0.15 0.17 1"/></material>
+  <material name="red"><color rgba="0.8 0.1 0.1 1"/></material>
+
+  <!-- ====== MACRO: kotak statis ====== -->
+  <xacro:macro name="box" params="name parent xyz size material rpy:='0 0 0' mass:=0">
+    <link name="${name}">
+      <visual>
+        <geometry><box size="${size}"/></geometry>
+        <material name="${material}"/>
+      </visual>
+      <xacro:if value="$(arg sim)">
+        <xacro:if value="${float(mass) > 0}">
+          <collision><geometry><box size="${size}"/></geometry></collision>
+          <inertial>
+            <mass value="${mass}"/>
+            <inertia ixx="${float(mass)/12.0*(float(size.split()[1])**2+float(size.split()[2])**2)}" ixy="0" ixz="0"
+                     iyy="${float(mass)/12.0*(float(size.split()[0])**2+float(size.split()[2])**2)}" iyz="0"
+                     izz="${float(mass)/12.0*(float(size.split()[0])**2+float(size.split()[1])**2)}"/>
+          </inertial>
+        </xacro:if>
+      </xacro:if>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${parent}"/><child link="${name}"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ====== BASE ====== -->
+  <link name="base_footprint"/>
+  <link name="base_link"/>
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/><child link="base_link"/>
+    <origin xyz="0 0 ${foot_to_link}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ====== RANGKA: pelat akrilik + 4 profil aluminium ====== -->
+  <xacro:box name="chassis_plate" mass="0.8" parent="base_link"
+             xyz="${frame_cx} 0 ${frame_zb + 0.002}" size="${frame_len} ${frame_wid} 0.004" material="acrylic"/>
+  <xacro:box name="rail_left" mass="0.35" parent="base_link"
+             xyz="${frame_cx} ${frame_wid/2 - 0.01} ${frame_zb + 0.01}" size="${frame_len} 0.02 0.02" material="alu"/>
+  <xacro:box name="rail_right" mass="0.35" parent="base_link"
+             xyz="${frame_cx} ${-(frame_wid/2 - 0.01)} ${frame_zb + 0.01}" size="${frame_len} 0.02 0.02" material="alu"/>
+  <xacro:box name="rail_front" mass="0.2" parent="base_link"
+             xyz="${frame_front - 0.01} 0 ${frame_zb + 0.01}" size="0.02 ${frame_wid - 0.04} 0.02" material="alu"/>
+  <xacro:box name="rail_rear" mass="0.2" parent="base_link"
+             xyz="${frame_front - frame_len + 0.01} 0 ${frame_zb + 0.01}" size="0.02 ${frame_wid - 0.04} 0.02" material="alu"/>
+  <xacro:box name="rail_mid" mass="0.2" parent="base_link"
+             xyz="${mast_x + 0.07} 0 ${frame_zb + 0.01}" size="0.02 ${frame_wid - 0.04} 0.02" material="alu"/>
+
+  <!-- ====== RODA PENGGERAK (2 odometri / encoder) ====== -->
+  <xacro:macro name="wheel" params="side y">
+    <link name="${side}_wheel">
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="tire"/>
+      </visual>
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius*0.55}" length="${wheel_width + 0.004}"/></geometry>
+        <material name="hub"/>
+      </visual>
+      <xacro:if value="$(arg sim)">
+        <collision>
+          <origin rpy="${pi/2} 0 0"/>
+          <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        </collision>
+        <inertial>
+          <mass value="0.5"/>
+          <inertia ixx="${0.5/12.0*(3*wheel_radius**2+wheel_width**2)}" ixy="0" ixz="0"
+                   iyy="${0.5/2.0*wheel_radius**2}" iyz="0"
+                   izz="${0.5/12.0*(3*wheel_radius**2+wheel_width**2)}"/>
+        </inertial>
+      </xacro:if>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/><child link="${side}_wheel"/>
+      <origin xyz="0 ${y} ${wheel_radius - foot_to_link}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:wheel side="left" y="${wheel_track/2}"/>
+  <xacro:wheel side="right" y="${-wheel_track/2}"/>
+
+  <!-- Motor + gearbox di dekat roda -->
+  <xacro:box name="motor_left" mass="0.4" parent="base_link" xyz="0 ${wheel_track/2 - 0.07} ${frame_zb + 0.04}"
+             size="0.09 0.05 0.05" material="black"/>
+  <xacro:box name="motor_right" mass="0.4" parent="base_link" xyz="0 ${-(wheel_track/2 - 0.07)} ${frame_zb + 0.04}"
+             size="0.09 0.05 0.05" material="black"/>
+
+  <!-- ====== RODA GILA (caster) belakang tengah ====== -->
+  <xacro:box name="caster_stem" mass="0.15" parent="base_link"
+             xyz="${frame_front - frame_len + 0.05} 0 ${(frame_zb + 0.03 - foot_to_link)/2 + 0.02}"
+             size="0.04 0.04 0.045" material="alu"/>
+  <link name="caster_ball">
+    <visual>
+      <geometry><sphere radius="0.03"/></geometry>
+      <material name="hub"/>
+    </visual>
+    <xacro:if value="$(arg sim)">
+      <collision><geometry><sphere radius="0.03"/></geometry></collision>
+      <inertial>
+        <mass value="0.15"/>
+        <inertia ixx="${0.4*0.15*0.03**2}" ixy="0" ixz="0" iyy="${0.4*0.15*0.03**2}" iyz="0" izz="${0.4*0.15*0.03**2}"/>
+      </inertial>
+    </xacro:if>
+  </link>
+  <joint name="caster_ball_joint" type="fixed">
+    <parent link="base_link"/><child link="caster_ball"/>
+    <origin xyz="${frame_front - frame_len + 0.05} 0 ${0.03 - foot_to_link}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ====== ELEKTRONIK di rangka ====== -->
+  <xacro:box name="battery" mass="0.5" parent="base_link" xyz="-0.02 0 ${frame_zb + 0.03}"
+             size="0.14 0.045 0.035" material="lipo"/>
+  <xacro:box name="driver_left" mass="0.15" parent="base_link" xyz="-0.07 0.045 ${frame_zb + 0.03}"
+             size="0.05 0.05 0.03" material="black"/>
+  <xacro:box name="driver_right" mass="0.15" parent="base_link" xyz="-0.07 -0.045 ${frame_zb + 0.03}"
+             size="0.05 0.05 0.03" material="black"/>
+  <xacro:box name="control_board" mass="0.15" parent="base_link" xyz="-0.24 0 ${frame_zb + 0.015}"
+             size="0.11 0.12 0.015" material="green"/>
+
+  <!-- ====== TIANG ALUMINIUM ====== -->
+  <xacro:box name="mast" mass="2.0" parent="base_link"
+             xyz="${mast_x} 0 ${(frame_zb + mast_top)/2}"
+             size="${mast_w} ${mast_w} ${mast_top - frame_zb}" material="alu"/>
+
+  <!-- ====== MONITOR (menghadap BELAKANG, ke arah tamu yang mengikuti) ====== -->
+  <xacro:box name="monitor_arm" mass="0.2" parent="base_link"
+             xyz="${mast_x - mast_w/2 - 0.05} 0 ${mon_z - mon_h/2 - 0.01}"
+             size="0.10 0.03 0.02" material="alu"/>
+  <xacro:box name="monitor_body" mass="1.3" parent="base_link"
+             xyz="${mast_x - mast_w/2 - 0.11} 0 ${mon_z}"
+             size="0.025 ${mon_w} ${mon_h}" material="black"/>
+  <xacro:box name="monitor_screen" parent="monitor_body"
+             xyz="-0.0128 0 0" size="0.002 ${mon_w - 0.03} ${mon_h - 0.03}" material="screen"/>
+
+  <!-- ====== LIDAR Hokuyo URG (depan) ====== -->
+  <link name="base_scan">
+    <visual>
+      <origin xyz="0 0 -0.02"/>
+      <geometry><box size="0.05 0.05 0.07"/></geometry>
+      <material name="lidar"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.0"/>
+      <geometry><cylinder radius="0.022" length="0.03"/></geometry>
+      <material name="black"/>
+    </visual>
+    <xacro:if value="$(arg sim)">
+      <inertial><origin xyz="0 0 -0.02"/><mass value="0.2"/>
+        <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/></inertial>
+    </xacro:if>
+  </link>
+  <joint name="base_scan_joint" type="fixed">
+    <parent link="base_link"/><child link="base_scan"/>
+    <origin xyz="$(arg lidar_x) $(arg lidar_y) $(arg lidar_z)" rpy="0 0 $(arg lidar_yaw)"/>
+  </joint>
+
+  <!-- ====== IMU ====== -->
+  <link name="imu_link">
+    <xacro:if value="$(arg sim)">
+      <inertial><mass value="0.02"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+    </xacro:if>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/><child link="imu_link"/>
+    <origin xyz="0 0 0.1" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ====== SERVO 360 + KAMERA di puncak tiang ====== -->
+  <xacro:box name="servo_body" mass="0.05" parent="base_link"
+             xyz="${mast_x} 0 ${mast_top + 0.0185}" size="0.04 0.02 0.037" material="black"/>
+  <link name="camera_mount">
+    <xacro:if value="$(arg sim)">
+      <inertial><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>
+    </xacro:if>
+  </link>
+  <joint name="camera_servo_joint" type="revolute">
+    <parent link="base_link"/><child link="camera_mount"/>
+    <origin xyz="${mast_x} 0 ${cam_h - foot_to_link - 0.02}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.967" upper="2.967" effort="1.0" velocity="3.5"/>
+    <dynamics damping="0.2" friction="0.0"/>
+  </joint>
+  <xacro:box name="servo_horn" mass="0.02" parent="camera_mount" xyz="0 0 0.003" size="0.03 0.03 0.006" material="alu"/>
+  <xacro:box name="camera_body" mass="0.15" parent="camera_mount" xyz="0.02 0 0.02" size="0.04 0.09 0.03" material="black"/>
+  <link name="camera_link"/>
+  <joint name="camera_link_joint" type="fixed">
+    <parent link="camera_mount"/><child link="camera_link"/>
+    <origin xyz="0.042 0 0.02" rpy="0 0 0"/>
+  </joint>
+  <link name="camera_optical_link"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/><child link="camera_optical_link"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+  <!-- ==================== GAZEBO (hanya sim:=true) ==================== -->
+  <xacro:if value="$(arg sim)">
+    <gazebo reference="left_wheel">
+      <!-- kontak kaku: robot 9 kg + tiang tinggi "tenggelam" jika kp terlalu kecil (diuji: kp 1e5 -> miring 8,5 derajat) -->
+      <mu1>1000.0</mu1><mu2>1000.0</mu2><kp>1000000.0</kp><kd>100.0</kd><minDepth>0.001</minDepth>
+      <fdir1>0 0 0</fdir1><slip1>0</slip1><slip2>0</slip2>
+    </gazebo>
+    <gazebo reference="right_wheel">
+      <!-- kontak kaku: robot 9 kg + tiang tinggi "tenggelam" jika kp terlalu kecil (diuji: kp 1e5 -> miring 8,5 derajat) -->
+      <mu1>1000.0</mu1><mu2>1000.0</mu2><kp>1000000.0</kp><kd>100.0</kd><minDepth>0.001</minDepth>
+      <fdir1>0 0 0</fdir1><slip1>0</slip1><slip2>0</slip2>
+    </gazebo>
+    <gazebo reference="caster_ball">
+      <mu1>0.4</mu1><mu2>0.4</mu2><kp>1000000.0</kp><kd>100.0</kd><minDepth>0.001</minDepth>
+    </gazebo>
+
+    <!-- LiDAR Hokuyo URG-04LX: 240 derajat, 0,02-5,6 m, 10 Hz (sama dengan data robot real) -->
+    <gazebo reference="base_scan">
+      <sensor name="urg_lidar" type="ray">
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <update_rate>10</update_rate>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>683</samples><resolution>1</resolution>
+              <min_angle>-2.0944</min_angle><max_angle>2.0944</max_angle>
+            </horizontal>
+          </scan>
+          <range><min>0.02</min><max>5.6</max><resolution>0.001</resolution></range>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.01</stddev></noise>
+        </ray>
+        <plugin name="urg_lidar_plugin" filename="libgazebo_ros_ray_sensor.so">
+          <ros><remapping>~/out:=scan</remapping></ros>
+          <output_type>sensor_msgs/LaserScan</output_type>
+          <frame_name>base_scan</frame_name>
+        </plugin>
+      </sensor>
+    </gazebo>
+
+    <gazebo reference="imu_link">
+      <sensor name="imu_sensor" type="imu">
+        <always_on>true</always_on>
+        <update_rate>25</update_rate>
+        <visualize>false</visualize>
+        <plugin name="imu_plugin" filename="libgazebo_ros_imu_sensor.so">
+          <ros><remapping>~/out:=imu/data_raw</remapping></ros>
+          <initial_orientation_as_reference>false</initial_orientation_as_reference>
+        </plugin>
+      </sensor>
+    </gazebo>
+
+    <!-- Kamera di puncak tiang, ikut berputar bersama servo -->
+    <gazebo reference="camera_link">
+      <sensor name="camera" type="camera">
+        <always_on>true</always_on>
+        <update_rate>15</update_rate>
+        <visualize>false</visualize>
+        <camera>
+          <horizontal_fov>1.2</horizontal_fov>
+          <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          <clip><near>0.05</near><far>15.0</far></clip>
+        </camera>
+        <plugin name="camera_plugin" filename="libgazebo_ros_camera.so">
+          <ros/>
+          <frame_name>camera_optical_link</frame_name>
+        </plugin>
+      </sensor>
+    </gazebo>
+
+    <!-- Penggerak diferensial: 2 roda. Percepatan roda diset agar mirip motor real (target <0,4 s). -->
+    <gazebo>
+      <plugin name="diff_drive" filename="libgazebo_ros_diff_drive.so">
+        <ros><remapping>cmd_vel:=cmd_vel_safe</remapping></ros>
+        <update_rate>30</update_rate>
+        <left_joint>left_wheel_joint</left_joint>
+        <right_joint>right_wheel_joint</right_joint>
+        <wheel_separation>${wheel_track}</wheel_separation>
+        <wheel_diameter>${2*wheel_radius}</wheel_diameter>
+        <max_wheel_torque>20</max_wheel_torque>
+        <max_wheel_acceleration>20.0</max_wheel_acceleration>
+        <publish_odom>true</publish_odom>
+        <publish_odom_tf>true</publish_odom_tf>
+        <publish_wheel_tf>false</publish_wheel_tf>
+        <odometry_topic>odom</odometry_topic>
+        <odometry_frame>odom</odometry_frame>
+        <robot_base_frame>base_footprint</robot_base_frame>
+      </plugin>
+      <!-- Sudut servo kamera diatur dari ROS lewat JointTrajectory -->
+      <plugin name="servo_pose" filename="libgazebo_ros_joint_pose_trajectory.so">
+        <ros><remapping>set_joint_trajectory:=/camera_servo/set_joint_trajectory</remapping></ros>
+        <update_rate>30</update_rate>
+      </plugin>
+      <plugin name="joint_states" filename="libgazebo_ros_joint_state_publisher.so">
+        <ros><remapping>~/out:=joint_states</remapping></ros>
+        <update_rate>30</update_rate>
+        <joint_name>left_wheel_joint</joint_name>
+        <joint_name>right_wheel_joint</joint_name>
+        <joint_name>camera_servo_joint</joint_name>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+</robot>

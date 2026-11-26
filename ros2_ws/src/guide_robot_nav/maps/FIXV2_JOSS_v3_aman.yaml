@@ -1,0 +1,19 @@
+image: FIXV2_JOSS_v3_aman.pgm
+mode: trinary
+resolution: 0.05000000074505806
+origin: [-0.545789848251077, -7.4387069232249745, 0.0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+# Peta semantik: piksel objek berisi nilai abu-abu per kelas (semua < 89 = terisi untuk Nav2); 254 bebas, 0 dinding, 205 tidak diketahui.
+semantic_classes:
+  20: chair
+  28: desk
+  36: keyboard
+  44: laptop
+  52: locker
+  60: monitor
+  68: mouse
+  76: person
+  84: tv
+semantic_image_color: FIXV2_JOSS_semantik.png

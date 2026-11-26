@@ -1,0 +1,37 @@
+<!--
+  Navigasi dengan global planner Graf PRM + A* (node prm_planner_node, aksi compute_path_to_pose_prm).
+  Turunan navigate_planner_select.xml (guide_robot_nav): sama persis, hanya ComputePathToPose diarahkan
+  ke server buatan sendiri lewat port server_name, tanpa PlannerSelector.
+  Perencanaan ulang TERUS-MENERUS 3 Hz (tanpa pemeriksaan IsPathValid): bila rintangan dinamis/orang pergi, jalur
+  yang lebih pendek langsung dipakai, robot tidak tetap memutar. Sama untuk semua planner supaya perbandingan adil.
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence>
+        <RateController hz="3.0" name="RateControllerComputePathToPose">
+          <RecoveryNode number_of_retries="1" name="RecoveryComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" server_name="compute_path_to_pose_prm"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="RecoveryFollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="FallbackRecoveries">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Wait name="WaitRecovery" wait_duration="1.5"/>
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Wait name="WaitRecovery2" wait_duration="2"/>
+          <Spin name="SpinRecovery" spin_dist="1.57"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

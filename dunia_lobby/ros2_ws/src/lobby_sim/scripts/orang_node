@@ -1,0 +1,3 @@
+#!/usr/bin/env python3
+from lobby_sim.orang_node import main
+main()

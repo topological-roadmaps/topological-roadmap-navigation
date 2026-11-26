@@ -1,0 +1,43 @@
+
+<!--
+  Tanpa BackUp: robot tidak pernah mundur (lidar buta di belakang); recovery = clear costmap, putar, tunggu.
+  [guide_robot_nav] Salinan BT bawaan Nav2 + PlannerSelector: planner global dipilih lewat topik /planner_selector.
+  This Behavior Tree replans the global path only if the path becomes invalid and it also has
+  recovery actions specific to planning / control as well as general system issues.
+  This will be continuous if a kinematically valid planner is selected.
+  Perencanaan ulang TERUS-MENERUS 3 Hz (tanpa pemeriksaan IsPathValid): bila rintangan dinamis/orang pergi, jalur
+  yang lebih pendek langsung dipakai, robot tidak tetap memutar. Sama untuk semua planner supaya perbandingan adil.
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <Sequence name="SelectPlannerThenNavigate">
+    <PlannerSelector selected_planner="{selected_planner}" default_planner="@PLANNER@" topic_name="planner_selector"/>
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence>
+        <RateController hz="3.0" name="RateControllerComputePathToPose">
+          <RecoveryNode number_of_retries="1" name="RecoveryComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="RecoveryFollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="FallbackRecoveries">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Wait name="WaitRecovery" wait_duration="1.5"/>
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Wait name="WaitRecovery2" wait_duration="2"/>
+          <Spin name="SpinRecovery" spin_dist="1.57"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+    </Sequence>
+  </BehaviorTree>
+</root>

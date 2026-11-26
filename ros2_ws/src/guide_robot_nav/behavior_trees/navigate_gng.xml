@@ -1,0 +1,41 @@
+<!--
+  Navigasi robot NYATA dengan global planner DBL-GNG + A* (paket dbl_gng_planner, aksi compute_path_to_pose_gng).
+  Turunan navigate_planner_select.xml: recovery sama (tanpa BackUp: lidar buta di belakang; clear costmap, putar, tunggu),
+  hanya ComputePathToPose diarahkan ke server buatan sendiri lewat server_name, tanpa PlannerSelector.
+  Perencanaan ulang TERUS-MENERUS 3 Hz (tanpa IsPathValid): bila rintangan dinamis/orang pergi, jalur yang lebih
+  pendek langsung dipakai dan robot tidak tetap memutar jauh.
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence>
+        <RateController hz="3.0" name="RateControllerComputePathToPose">
+          <!-- 6 Nov: gagal merencanakan ulang (3 Hz) TIDAK lagi memicu pemulihan: robot tetap mengikuti {path} terakhir yang valid.
+               Dulu satu kegagalan sesaat = tunggu, hapus costmap, putar 90 derajat -> robot terlihat 'berpikir lama'.
+               Jalur kosong (belum pernah berhasil) membuat FollowPath gagal -> pemulihan di bawah tetap jalan. -->
+          <ForceSuccess>
+            <ComputePathToPose goal="{goal}" path="{path}" server_name="compute_path_to_pose_gng"/>
+          </ForceSuccess>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="RecoveryFollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="FallbackRecoveries">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Wait name="WaitRecovery" wait_duration="1.5"/>
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Wait name="WaitRecovery2" wait_duration="2"/>
+          <!-- Spin dibuang (6 Nov): badan robot membentang 0,38 m di belakang poros & LiDAR buta di belakang -> putar di tempat dekat meja
+               menyapu radius ~0,45 m (hampir 2x radius Nav2) dan sering gagal 'Collision Ahead'. Diganti tunggu pendek. -->
+          <Wait name="WaitRecovery3" wait_duration="1.0"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

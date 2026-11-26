@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>prm_graph_exp</name>
+  <version>0.1.0</version>
+  <description>Eksperimen global planner Graf PRM + A* untuk Nav2 (ROS 2 Humble) di simulasi rumah AWS</description>
+  <maintainer email="fhidayat@student.telkomuniversity.ac.id">Fajar Hidayatullah</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>people_msgs</exec_depend>
+  <exec_depend>dbl_gng_planner</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>nav2_simple_commander</exec_depend>
+  <exec_depend>guide_robot_nav</exec_depend>
+  <exec_depend>aws_robomaker_small_house_world</exec_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
