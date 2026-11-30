@@ -1,0 +1,20 @@
+Penyetelan TEB dengan USAHA TERBATAS dan terdokumentasi (bukan penyetelan sampai menyamai MPPI).
+
+Protokol (ditetapkan SEBELUM menjalankan; tidak merujuk hasil MPPI sama sekali):
+  * Rute 1 (`resepsionis`), bukan rute 3 (rute evaluasi). Planner dbl_gng, A* + TEB. Skenario dinamis dengan pejalan identik dan tidak bereaksi
+    (fase_awal_s = 2,0 s untuk rute 1: pada t = 0 tiga pejalan berdiri 0,8-1,3 m dari titik awal rute 1, lihat laporan).
+  * Satu iterasi = satu sesi baru (Gazebo dan Nav2 dimulai ulang) dengan 3 percobaan. Anggaran maksimum 12 iterasi.
+    Berhenti lebih awal bila 3 iterasi berturut-turut tidak memperbaiki kriteria.
+  * Iterasi 1 = setelan awal setelah SYARAT disamakan dengan MPPI (batas gerak, percepatan, inflasi, toleransi). Iterasi berikutnya mengubah SATU parameter
+    (atau satu pasang yang saling terkait) dari daftar tetap di bawah, di atas setelan terbaik sementara. Urutan daftar ditetapkan di sini, bukan dari hasil.
+  * Kriteria berurutan (leksikografis) untuk setelan terbaik:
+      (1) jumlah percobaan sukses (3 dari 3 terbaik),
+      (2) jumlah percobaan yang memiliki kontak (kontak statis: clearance < 0, atau kontak orang: jarak orang < 0,46 m) SETELAH 5 detik pertama (lebih sedikit lebih baik),
+      (3) waktu navigasi rata-rata percobaan sukses (lebih kecil lebih baik),
+      (4) jarak minimum ke orang rata-rata (lebih besar lebih baik).
+    Setelan baru dipakai hanya bila STRIK lebih baik daripada yang terbaik sementara.
+  * Setelah selesai: simpan parameter akhir ke teb_params_beku.yaml, catat SHA1-nya, dan BEKUKAN (tidak diubah lagi).
+  * MPPI tidak disetel ulang. Data penyetelan tidak masuk tabel evaluasi.
+
+Pemakaian (dalam lingkungan ROS, mis. bash -c 'source scripts/env.sh; python3 scripts/tuning_teb.py <folder_keluaran>'):
+    tuning_teb.py <folder_keluaran> [--lanjut]

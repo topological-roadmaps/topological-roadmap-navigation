@@ -1,0 +1,54 @@
+# Pengaman terakhir: membaca /scan langsung (~10 Hz) dan memotong /cmd_vel sebelum ke motor.
+# Alur: Nav2/teleop -> /cmd_vel -> collision_monitor -> /cmd_vel_safe -> arduino_bridge
+# Frame base_footprint; +x = depan (sisi lidar). Lidar hanya melihat 240 derajat depan,
+# jadi hanya arah maju yang dijaga (robot tidak boleh mundur).
+collision_monitor:
+  ros__parameters:
+    use_sim_time: False
+    base_frame_id: "base_footprint"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel"
+    cmd_vel_out_topic: "cmd_vel_safe"
+    transform_tolerance: 0.3
+    source_timeout: 1.0
+    base_shift_correction: True
+    stop_pub_timeout: 2.0
+    polygons: ["PolygonApproach", "PolygonNear", "PolygonStop"]
+
+    # 1) APPROACH: melambat otomatis agar waktu menuju tabrakan >= time_before_collision.
+    #    Poligon = bentuk badan robot (depan sampai x=0,15 dari poros).
+    PolygonApproach:
+      type: "polygon"
+      points: [0.15, 0.24, 0.15, -0.24, -0.10, -0.24, -0.10, 0.24]   # 28 Okt: dari +-0.27 (badan robot +-0.225) agar muat celah ~50 cm lorong sempit
+      action_type: "approach"
+      time_before_collision: 1.2   # 1,8 -> 1,2 (6 Nov): kurang berhenti-jalan saat menyusuri dinding/pintu; STOP 0,30 m tidak diubah
+      simulation_time_step: 0.05
+      min_points: 3
+      visualize: True
+      polygon_pub_topic: "polygon_approach"
+
+    # 2) NEAR: ada orang/benda sangat dekat (0,4 m dari pusat) -> kecepatan dipotong 40%
+    PolygonNear:
+      type: "circle"
+      radius: 0.35   # 0,40 -> 0,35: dinding pintu 75 cm (0,375 m dari tengah) tidak lagi terus-menerus di dalam lingkaran
+      action_type: "slowdown"
+      slowdown_ratio: 0.75   # 0,6 -> 0,75: perlambatan lebih halus
+      min_points: 4
+      visualize: True
+      polygon_pub_topic: "polygon_near"
+
+    # 3) STOP: batas keras di depan (berhenti total)
+    PolygonStop:
+      type: "polygon"
+      points: [0.30, 0.235, 0.30, -0.235, 0.15, -0.235, 0.15, 0.235]   # 28 Okt: panjang STOP 0.45->0.30 (benda di tepi zona mengunci semua gerak, termasuk berputar)   # 28 Okt: dari +-0.28 atas persetujuan pengguna (celah ~50 cm); cadangan .bak_sebelum_celah_sempit_20261028
+      action_type: "stop"
+      min_points: 3
+      visualize: True
+      polygon_pub_topic: "polygon_stop"
+
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "scan_filtered"
+      min_height: 0.0
+      max_height: 2.0

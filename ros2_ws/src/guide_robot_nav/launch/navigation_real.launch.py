@@ -94,15 +94,8 @@ def generate_launch_description():
     pkg_share = get_package_share_directory('guide_robot_nav')
     nav2_bringup_share = get_package_share_directory('nav2_bringup')
 
-    # Path peta default: labros_peta.yaml (prioritas utama), labcam_peta.yaml, fallback peta_kampusku.yaml
-    labros_map = os.path.join(pkg_share, 'maps', 'labros_peta.yaml')
-    labcam_map = os.path.join(pkg_share, 'maps', 'labcam_peta.yaml')
-    if os.path.exists(labros_map):
-        default_map = labros_map
-    elif os.path.exists(labcam_map):
-        default_map = labcam_map
-    else:
-        default_map = os.path.join(pkg_share, 'maps', 'peta_kampusku.yaml')
+    # Default map: the campus map used in the experiments
+    default_map = os.path.join(pkg_share, 'maps', 'FIXV2_JOSS_v3_aman.yaml')
 
     default_params = os.path.join(pkg_share, 'config', 'nav2_real_params.yaml')
     default_rviz_config = os.path.join(pkg_share, 'config', 'nav2_real.rviz')

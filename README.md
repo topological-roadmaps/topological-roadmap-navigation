@@ -18,7 +18,7 @@ Four roadmap constructions (DBL-GNG, GNG, PRM, Voronoi) serve A* path requests i
 
 ## Requirements
 
-Ubuntu 22.04, ROS 2 Humble, Nav2, Gazebo 11, Python 3 with `numpy`, `pandas`, `matplotlib`, `pillow`.
+Ubuntu 22.04, ROS 2 Humble, Nav2, Gazebo 11, and Python 3 with the packages in `requirements.txt`.
 `people_msgs` from <https://github.com/wg-perception/people/tree/ros2> must be placed in the workspace.
 The TEB runs additionally need `teb_local_planner` built for ROS 2 Humble.
 
@@ -31,12 +31,17 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
+## Simulation
+
+The furniture models are in `dunia_lobby/models` and the in-place pedestrian animations in `dunia_lobby/media`
+(regenerate them with `python3 dunia_lobby/buat_walk_inplace.py`). The frozen TEB parameters and the tuning protocol are in `dunia_lobby/config`.
+Build `dunia_lobby/ros2_ws` after the workspace above is sourced, since `lobby_sim` uses `guide_robot_nav`.
+
 ## Notes
 
 * Some comments, file names and script messages are in Indonesian.
 * Paths such as `/home/user` and the serial-port names must be adapted to your machine.
 * The trial and analysis scripts expect the layout of the original experiment folder; check the paths at the top of each script.
+* The `*_house.launch.py` files of the planner packages need `aws_robomaker_small_house_world` and its map, which are not included.
+* A build on a clean machine has not been verified.
 * Voice interface, user interface, camera perception, raw recordings and rosbags are not part of this release.
-* The simulation package is not complete as released: the furniture models referenced by `lobby.world` (`model://Sofa`, `model://NurseDesk`, ...)
-  and the in-place actor animations (`dunia_lobby/media/walk_inplace.dae`, `talk_inplace.dae`) are not included. Provide them in
-  `dunia_lobby/models` and `dunia_lobby/media` before building `lobby_sim`.

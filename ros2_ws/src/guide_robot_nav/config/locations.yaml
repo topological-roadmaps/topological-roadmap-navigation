@@ -1,0 +1,36 @@
+# ==========================================================
+# Peta Semantik BERSAMA + Database Tujuan - Robot Pemandu Kampus
+# Koordinat (x, y) frame 'map' (~ world origin di lobby/START), yaw radian.
+# Posisi DI DALAM ruangan gedung kampusku (lihat denah_objek.png).
+# [2026-10-13] Koordinat DIPERBARUI mengikuti world kampusku_demo (peta: maps/peta_kampusku_demo.yaml).
+#   Koordinat lama (peta Juni, tata letak berbeda) ada di scratchpad/locations.yaml.orig.
+# CARA ISI halus: RViz -> 'Publish Point' -> ros2 topic echo /clicked_point
+# ==========================================================
+
+lobby:
+  nama: "Lobby"
+  x: 0.0
+  y: 0.0
+  yaw: 3.1416      # menghadap barat (ke gedung)
+
+rooms:
+  prodi_teknik_komputer:
+    nama: "Prodi Teknik Komputer"
+    warna: merah
+    apriltag_id: 1
+    pintu: {x: -20.4, y: 6.9, yaw: 1.5708}
+  prodi_teknik_elektro:
+    nama: "Prodi Teknik Elektro"
+    warna: hijau
+    apriltag_id: 2
+    pintu: {x: -15.0, y: 1.5, yaw: -1.5708}
+
+people:
+  Room B:
+    nama: "Room B"
+    ruang: prodi_teknik_komputer
+    meja: {x: -19.5, y: 9.9, yaw: 1.5708}
+  Office:
+    nama: "Office"
+    ruang: prodi_teknik_elektro
+    meja: {x: -14.5, y: -0.9, yaw: -1.5708}
